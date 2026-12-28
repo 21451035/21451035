@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>웹하드 무료 쿠폰 모음 & 편집기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', 'Noto Sans KR', sans-serif; }
+    .modal-animate { animation: fadeIn 0.15s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.97); }
+      to { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- 상단 배너 영역 (나중에 언제든 수정 가능) -->
+  <div id="topBannerArea" class="bg-slate-900 text-white">
+    <div id="topBannerInner" class="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-center"></div>
+  </div>
+
+  <!-- 헤더 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-lg shrink-0">🎟️</span>
+        <div class="min-w-0">
+          <h1 id="siteTitleDisplay" class="text-base sm:text-lg font-bold text-slate-900 truncate">웹하드 무료 쿠폰 모음집</h1>
+          <p id="siteDescDisplay" class="text-xs text-slate-500 truncate hidden sm:block">쿠폰번호 복사 및 바로가기 · 편집/배너 관리 지원</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+        <button id="openAddBtn" type="button" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium transition">+ 쿠폰 추가</button>
+        <button id="openCategoryBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-medium transition">📁 카테고리 관리</button>
+        <button id="openBannerBtn" type="button" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-medium transition">🖼️ 배너 수정</button>
+        <button id="exportViewBtn" type="button" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium transition">⬇️ 완성본 HTML</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 -->
+  <main class="max-w-7xl w-full mx-auto flex-1 p-4 sm:p-6">
+    <!-- 필터 & 검색 -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+      <div id="categoryTabs" class="flex items-center gap-1.5 flex-wrap"></div>
+      <input id="searchInput" type="text" placeholder="제휴사, 도메인, 혜택 검색..." class="w-full sm:w-64 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+    </div>
+
+    <!-- 쿠폰 카드 그리드 -->
+    <div id="couponGrid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+
+    <!-- 하단 배너 영역 (나중에 언제든 수정 가능) -->
+    <section id="bottomBannerArea" class="mt-8">
+      <div id="bottomBannerInner" class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-center min-h-[72px]"></div>
+    </section>
+
+    <!-- 데이터 백업/초기화 바 -->
+    <div class="mt-6 pt-4 border-t border-slate-200 flex items-center justify-between flex-wrap gap-2 text-xs text-slate-500">
+      <span>변경사항은 브라우저(localStorage)에 자동 저장됩니다. 내 로컬 이미지(파일명/경로)나 외부 이미지 URL로 언제든 교체하세요.</span>
+      <div class="flex items-center gap-2">
+        <button id="backupJsonBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-medium text-slate-700">JSON 백업</button>
+        <label class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 font-medium text-slate-700 cursor-pointer">
+          JSON 복원 <input id="restoreJsonInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="resetDefaultBtn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium">초기화</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 모달: 카테고리 추가 / 수정 / 삭제 -->
+  <div id="categoryModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col modal-animate overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 class="text-base font-bold">카테고리 관리</h3>
+        <button type="button" data-close="categoryModal" class="p-1 text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <div class="p-5 space-y-4 overflow-y-auto flex-1">
+        <form id="addCategoryForm" class="flex items-center gap-2">
+          <input id="newCategoryInput" type="text" placeholder="새 카테고리 이름 (예: 클라우드, OTT)" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shrink-0">추가</button>
+        </form>
+
+        <div id="categoryManageList" class="space-y-2"></div>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/80 flex justify-end shrink-0">
+        <button type="button" data-close="categoryModal" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달: 쿠폰 추가/수정 -->
+  <div id="couponModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col modal-animate overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+        <h3 id="couponModalTitle" class="text-base font-bold">쿠폰 추가</h3>
+        <button type="button" data-close="couponModal" class="p-1 text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <form id="couponForm" class="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div class="p-5 space-y-3.5 overflow-y-auto flex-1">
+          <input type="hidden" id="couponId" />
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">제휴사 이름 *</label>
+              <input id="couponName" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">구분</label>
+              <select id="couponCategory" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"></select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">도메인</label>
+              <input id="couponDomain" type="text" placeholder="www.example.co.kr" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">혜택 / 기간</label>
+              <input id="couponBenefit" type="text" placeholder="100,000포인트 · 7일간" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">쿠폰번호 (직접 입력/수정)</label>
+            <input id="couponCode" type="text" placeholder="예: ABCD-1234-EFGH" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label class="block text-xs font-semibold text-slate-600">이미지 URL 또는 로컬 파일명</label>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] text-slate-500">배율</span>
+                <select id="couponImageScale" class="px-2.5 py-1 rounded-lg border border-slate-200 text-xs bg-white font-semibold">
+                  <option value="1">1배</option>
+                  <option value="2">2배 (기본)</option>
+                  <option value="3">3배</option>
+                  <option value="4">4배</option>
+                  <option value="5">5배</option>
+                </select>
+              </div>
+            </div>
+            <input id="couponImage" type="text" placeholder="https://www.maincoupon.com/images/cp_img/small/kdisk.jpg" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+            <div id="couponImagePreviewWrap" class="mt-2 hidden w-full h-24 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center p-2 overflow-hidden relative">
+              <img id="couponImagePreview" alt="미리보기" class="max-w-full max-h-full w-auto h-auto object-contain" />
+              <span id="couponImagePreviewBadge" class="absolute top-1.5 right-2 px-1.5 py-0.5 rounded bg-white/90 border border-slate-200 text-[10px] font-semibold text-slate-600"></span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">사이트 이동 URL</label>
+            <input id="couponUrl" type="text" placeholder="https://www.kdisk.co.kr" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/80 flex justify-end gap-2 shrink-0">
+          <button type="button" data-close="couponModal" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-200/70">취소</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 모달: 배너 & 사이트 정보 수정 -->
+  <div id="bannerModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-xl modal-animate overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold">배너 & 페이지 정보 수정</h3>
+        <button type="button" data-close="bannerModal" class="p-1 text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <form id="bannerForm" class="p-5 space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">페이지 제목</label>
+            <input id="metaTitleInput" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">설명</label>
+            <input id="metaDescInput" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">상단 배너 HTML (이미지/링크/광고 코드)</label>
+          <textarea id="topBannerInput" rows="3" placeholder='<a href="https://example.com" target="_blank"><img src="banners/top.png" class="mx-auto max-h-16" /></a>' class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">하단 배너 HTML (이미지/링크/광고 코드)</label>
+          <textarea id="bottomBannerInput" rows="4" placeholder='<a href="https://example.com" target="_blank"><img src="banners/bottom.png" class="mx-auto max-h-24" /></a>' class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close="bannerModal" class="px-4 py-2 rounded-xl text-sm text-slate-600 hover:bg-slate-100">취소</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-medium">배너 적용</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 토스트 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 opacity-0 pointer-events-none transition-all duration-200 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm shadow-lg"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      const STORAGE_KEY = 'webhard_coupon_builder_v1';
+      const DEFAULT_IMAGE_SCALE = 2;
+      const DEFAULT_CATEGORIES = ['웹하드', '웹툰·미디어', '기타'];
+
+      const DEFAULT_DATA = {
+        meta: {
+          title: '웹하드 무료 쿠폰 모음집',
+          description: '쿠폰번호 복사 및 바로가기 · 편집/배너 관리 지원'
+        },
+        banners: {
+          topHtml: '<span class="text-xs text-slate-300">상단 배너 영역 — 우측 상단 [배너 수정]에서 이미지/광고 코드를 넣으세요.</span>',
+          bottomHtml: '<span class="text-xs text-slate-400">하단 배너 영역 — 이미지 링크 또는 광고 스크립트를 붙여넣을 수 있습니다.</span>'
+        },
+        categories: [...DEFAULT_CATEGORIES],
+        coupons: [
+          { id: 'c1', name: '케이디스크', category: '웹하드', domain: 'www.kdisk.co.kr', benefit: '100,000포인트 · 7일간', code: '', image: '', url: 'https://www.kdisk.co.kr' },
+          { id: 'c2', name: '파일토리', category: '웹하드', domain: 'filetori.com', benefit: '100,000P · 등록후 7일간', code: '', image: '', url: 'https://filetori.com' },
+          { id: 'c3', name: '파일스타', category: '웹하드', domain: 'filestar.co.kr', benefit: '100,000포인트 · 7일간', code: '', image: '', url: 'https://filestar.co.kr' },
+          { id: 'c4', name: '싸다파일', category: '웹하드', domain: 'ssadafile.com', benefit: '100,000P · 등록후 7일간', code: '', image: '', url: 'https://ssadafile.com' },
+          { id: 'c5', name: '위디스크', category: '웹하드', domain: 'www.wedisk.co.kr', benefit: '100,000포인트 · 7일간', code: '', image: '', url: 'https://www.wedisk.co.kr' },
+          { id: 'c6', name: '쉐어박스', category: '웹하드', domain: 'www.sharebox.co.kr', benefit: '20,000포인트 · 7일간', code: '', image: '', url: 'https://www.sharebox.co.kr' },
+          { id: 'c7', name: '빅파일', category: '웹하드', domain: 'www.bigfile.co.kr', benefit: '100,000포인트 · 7일간', code: '', image: '', url: 'https://www.bigfile.co.kr' },
+          { id: 'c8', name: '넷파일N', category: '웹하드', domain: 'www.netfile.co.kr', benefit: '2,000코인 · 등록후 7일간', code: '', image: '', url: 'https://www.netfile.co.kr' },
+          { id: 'c9', name: '파일썬', category: '웹하드', domain: 'www.filesun.com', benefit: '1,000,000P · 등록후 7일간', code: '', image: '', url: 'https://www.filesun.com' },
+          { id: 'c10', name: '파일이즈', category: '웹하드', domain: 'www.fileis.com', benefit: '10,000,000 · 7일간', code: '', image: '', url: 'https://www.fileis.com' },
+          { id: 'c11', name: '피디팝', category: '웹하드', domain: 'pdpop.com', benefit: '100,000포인트 · 10일간', code: '', image: '', url: 'https://pdpop.com' },
+          { id: 'c12', name: '온디스크', category: '웹하드', domain: 'www.ondisk.co.kr', benefit: '7일 무제한이용권', code: '', image: '', url: 'https://www.ondisk.co.kr' },
+          { id: 'c13', name: '메가파일', category: '웹하드', domain: 'www.megafile.co.kr', benefit: '500,000포인트 · 7일간', code: '', image: '', url: 'https://www.megafile.co.kr' },
+          { id: 'c14', name: '팬더티비', category: '웹툰·미디어', domain: 'www.pandalive.co.kr', benefit: '풀방30+하트20개', code: '', image: '', url: 'https://www.pandalive.co.kr' },
+          { id: 'c15', name: '애니툰', category: '웹툰·미디어', domain: 'www.anytoon.co.kr', benefit: '5코인 · 30일', code: '', image: '', url: 'https://www.anytoon.co.kr' },
+          { id: 'c16', name: '파일조', category: '웹하드', domain: 'www.filejo.com', benefit: '100,000포인트 · 7일간', code: '', image: '', url: 'https://www.filejo.com' },
+          { id: 'c17', name: '스마트파일', category: '웹하드', domain: 'www.smartfile.co.kr', benefit: '7일 무제한이용권', code: '', image: '', url: 'https://www.smartfile.co.kr' },
+          { id: 'c18', name: '파일보고', category: '웹하드', domain: 'www.filebogo.com', benefit: '200,000P · 7일간', code: '', image: '', url: 'https://www.filebogo.com' }
+        ]
+      };
+
+      function normalizeState(rawObj) {
+        const base = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        const parsed = rawObj && typeof rawObj === 'object' ? rawObj : {};
+        const coupons = Array.isArray(parsed.coupons) ? parsed.coupons : base.coupons;
+
+        const catSet = new Set(
+          Array.isArray(parsed.categories) && parsed.categories.length
+            ? parsed.categories.map((c) => String(c || '').trim()).filter(Boolean)
+            : DEFAULT_CATEGORIES
+        );
+        coupons.forEach((c) => {
+          const cat = String((c && c.category) || '').trim();
+          if (cat) catSet.add(cat);
+        });
+        if (catSet.size === 0) DEFAULT_CATEGORIES.forEach((c) => catSet.add(c));
+
+        return {
+          meta: Object.assign({}, base.meta, parsed.meta || {}),
+          banners: Object.assign({}, base.banners, parsed.banners || {}),
+          categories: Array.from(catSet),
+          coupons
+        };
+      }
+
+      let state = loadState();
+      let currentCat = '전체';
+      let searchText = '';
+      let toastTimer = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return normalizeState(DEFAULT_DATA);
+          return normalizeState(JSON.parse(raw));
+        } catch {
+          return normalizeState(DEFAULT_DATA);
+        }
+      }
+
+      function saveState() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function esc(v) {
+        return String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      function toast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2200);
+      }
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+
+      function getScaleBoxStyle(scale) {
+        const s = Math.min(5, Math.max(1, Number(scale) || DEFAULT_IMAGE_SCALE));
+        const px = 96 * s;
+        return { s, px, pad: s >= 3 ? 16 : 10 };
+      }
+
+      function syncCategorySelect(selectedValue) {
+        const select = document.getElementById('couponCategory');
+        if (!state.categories.length) state.categories = [...DEFAULT_CATEGORIES];
+        select.innerHTML = state.categories
+          .map((cat) => `<option value="${esc(cat)}">${esc(cat)}</option>`)
+          .join('');
+        if (selectedValue && state.categories.includes(selectedValue)) {
+          select.value = selectedValue;
+        } else {
+          select.value = state.categories[0];
+        }
+      }
+
+      function renderCategoryManageList() {
+        const listEl = document.getElementById('categoryManageList');
+        listEl.innerHTML = state.categories.map((cat) => {
+          const count = state.coupons.filter((c) => c.category === cat).length;
+          const canDelete = state.categories.length > 1;
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-slate-50/70">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <input type="text" data-cat-rename-input="${esc(cat)}" value="${esc(cat)}" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-800" />
+                <span class="text-[11px] text-slate-500 shrink-0">${count}개</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-cat-save="${esc(cat)}" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold">수정</button>
+                <button type="button" data-cat-delete="${esc(cat)}" ${canDelete ? '' : 'disabled'} class="px-2.5 py-1.5 rounded-lg text-xs font-semibold ${canDelete ? 'bg-rose-50 hover:bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">삭제</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderBanners() {
+        document.getElementById('siteTitleDisplay').textContent = state.meta.title || '웹하드 무료 쿠폰 모음집';
+        document.getElementById('siteDescDisplay').textContent = state.meta.description || '';
+        document.title = state.meta.title || '웹하드 무료 쿠폰 모음집';
+
+        const topArea = document.getElementById('topBannerArea');
+        const topInner = document.getElementById('topBannerInner');
+        if (state.banners.topHtml && state.banners.topHtml.trim()) {
+          topArea.classList.remove('hidden');
+          topInner.innerHTML = state.banners.topHtml;
+        } else {
+          topArea.classList.add('hidden');
+        }
+
+        const botArea = document.getElementById('bottomBannerArea');
+        const botInner = document.getElementById('bottomBannerInner');
+        if (state.banners.bottomHtml && state.banners.bottomHtml.trim()) {
+          botArea.classList.remove('hidden');
+          botInner.innerHTML = state.banners.bottomHtml;
+        } else {
+          botArea.classList.add('hidden');
+        }
+      }
+
+      function renderTabs() {
+        if (currentCat !== '전체' && !state.categories.includes(currentCat)) {
+          currentCat = '전체';
+        }
+        const cats = ['전체', ...state.categories];
+        document.getElementById('categoryTabs').innerHTML = cats.map((cat) => {
+          const active = currentCat === cat;
+          return `<button type="button" data-cat="${esc(cat)}" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
+            active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'
+          }">${esc(cat)}</button>`;
+        }).join('');
+      }
+
+      function renderCoupons() {
+        const q = searchText.trim().toLowerCase();
+        const list = state.coupons.filter((c) => {
+          if (currentCat !== '전체' && c.category !== currentCat) return false;
+          if (!q) return true;
+          return (c.name + ' ' + c.domain + ' ' + c.benefit + ' ' + c.code + ' ' + c.category).toLowerCase().includes(q);
+        });
+
+        document.getElementById('couponGrid').innerHTML = list.map((c) => {
+          const itemScale = Math.min(5, Math.max(1, Number(c.imageScale) || DEFAULT_IMAGE_SCALE));
+          const { px, pad } = getScaleBoxStyle(itemScale);
+          const imgHtml = c.image
+            ? `<div class="w-full rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center overflow-hidden" style="height:${px}px;padding:${pad}px;"><img src="${esc(c.image)}" alt="${esc(c.name)}" class="max-w-full max-h-full w-auto h-auto object-contain" onerror="this.parentElement.style.display='none'" /></div>`
+            : `<div class="w-full rounded-xl bg-indigo-50 text-indigo-700 font-bold flex items-center justify-center text-base border border-indigo-100" style="height:${px}px;padding:${pad}px;">${esc(c.name)}</div>`;
+
+          const codeDisplay = c.code ? esc(c.code) : '번호 미입력 (수정에서 입력)';
+
+          return `
+            <article class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-3.5">
+              <div class="space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-medium shrink-0">${esc(c.category)}</span>
+                    <h2 class="text-sm font-bold text-slate-900 truncate">${esc(c.name)}</h2>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-edit="${c.id}" class="px-2 py-1 rounded-lg text-xs text-slate-500 hover:bg-slate-100">수정</button>
+                    <button type="button" data-del="${c.id}" class="px-2 py-1 rounded-lg text-xs text-rose-600 hover:bg-rose-50">삭제</button>
+                  </div>
+                </div>
+                ${imgHtml}
+                <p class="text-[11px] text-slate-400 truncate">${esc(c.domain)}</p>
+              </div>
+
+              <p class="text-xs font-medium text-indigo-700 bg-indigo-50/70 px-3 py-2.5 rounded-xl">${esc(c.benefit || '혜택 정보 없음')}</p>
+
+              <div class="flex items-center justify-between gap-2 bg-slate-100 px-3 py-2.5 rounded-xl">
+                <span class="text-xs font-mono text-slate-700 truncate">${codeDisplay}</span>
+                <button type="button" data-copy="${esc(c.code)}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shrink-0">복사</button>
+              </div>
+
+              <a href="${esc(c.url || '#')}" target="_blank" rel="noopener noreferrer" class="w-full text-center py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">사이트 이동 →</a>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function exportCleanHtml() {
+        const cleanData = JSON.stringify({
+          meta: state.meta,
+          banners: state.banners,
+          categories: state.categories,
+          coupons: state.coupons
+        }).replace(/</g, '\\u003c');
+
+        const html = `<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${esc(state.meta.title)}</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+  <div id="topBanner" class="bg-slate-900 text-white"><div id="topBannerInner" class="max-w-7xl mx-auto px-4 py-2.5 flex justify-center"></div></div>
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="text-base sm:text-lg font-bold truncate">${esc(state.meta.title)}</h1>
+        <p class="text-xs text-slate-500 truncate">${esc(state.meta.description)}</p>
+      </div>
+      <input id="q" type="text" placeholder="검색..." class="w-40 sm:w-64 px-3 py-1.5 rounded-xl border border-slate-200 text-sm" />
+    </div>
+  </header>
+  <main class="max-w-7xl w-full mx-auto flex-1 p-4 sm:p-6">
+    <div id="tabs" class="flex gap-1.5 flex-wrap mb-5"></div>
+    <div id="grid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+    <div id="bottomBanner" class="mt-8 bg-white border border-slate-200 rounded-2xl p-4 flex justify-center"></div>
+  </main>
+  <script>
+    (function(){
+      const DATA = ${cleanData};
+      let cat = '전체', q = '';
+      const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      document.getElementById('topBannerInner').innerHTML = DATA.banners.topHtml || '';
+      if (!DATA.banners.topHtml) document.getElementById('topBanner').style.display = 'none';
+      document.getElementById('bottomBanner').innerHTML = DATA.banners.bottomHtml || '';
+      if (!DATA.banners.bottomHtml) document.getElementById('bottomBanner').style.display = 'none';
+      function render(){
+        const grid = document.getElementById('grid');
+        const baseCats = Array.isArray(DATA.categories) && DATA.categories.length ? DATA.categories : ['웹하드','웹툰·미디어','기타'];
+        const cats = ['전체', ...baseCats];
+        document.getElementById('tabs').innerHTML =
+          cats.map(c => '<button data-c="'+esc(c)+'" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border '+(cat===c?'bg-indigo-600 text-white border-indigo-600':'bg-white text-slate-600 border-slate-200')+'">'+esc(c)+'</button>').join('');
+        const list = DATA.coupons.filter(c => (cat==='전체'||c.category===cat) && (!q || (c.name+c.domain+c.benefit+c.code+c.category).toLowerCase().includes(q)));
+        grid.innerHTML = list.map(c => {
+          const itemScale = Math.min(5, Math.max(1, Number(c.imageScale) || 2));
+          const px = 96 * itemScale;
+          const pad = itemScale >= 3 ? 16 : 10;
+          const boxStyle = 'height:'+px+'px;padding:'+pad+'px;';
+          const img = c.image ? '<div class="w-full rounded-xl bg-slate-50 border flex items-center justify-center overflow-hidden" style="'+boxStyle+'"><img src="'+esc(c.image)+'" alt="'+esc(c.name)+'" class="max-w-full max-h-full w-auto h-auto object-contain" /></div>' : '<div class="w-full rounded-xl bg-indigo-50 text-indigo-700 font-bold flex items-center justify-center text-base border border-indigo-100" style="'+boxStyle+'">'+esc(c.name)+'</div>';
+          return '<article class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-3.5"><div class="space-y-2.5"><div class="flex items-center gap-2 min-w-0"><span class="text-[11px] bg-slate-100 px-2 py-0.5 rounded shrink-0">'+esc(c.category)+'</span><h2 class="text-sm font-bold truncate">'+esc(c.name)+'</h2></div>'+img+'<p class="text-[11px] text-slate-400 truncate">'+esc(c.domain)+'</p></div><p class="text-xs bg-indigo-50 text-indigo-700 px-3 py-2.5 rounded-xl">'+esc(c.benefit)+'</p><div class="flex items-center justify-between gap-2 bg-slate-100 px-3 py-2.5 rounded-xl"><span class="text-xs font-mono truncate">'+(c.code?esc(c.code):'번호 준비중')+'</span><button data-copy="'+esc(c.code)+'" class="px-2.5 py-1 rounded-lg bg-white border text-xs font-semibold">복사</button></div><a href="'+esc(c.url)+'" target="_blank" rel="noopener noreferrer" class="text-center py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold">사이트 이동 →</a></article>';
+        }).join('');
+      }
+      document.getElementById('q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); render(); });
+      document.addEventListener('click', e => {
+        const cBtn = e.target.closest('[data-c]');
+        if (cBtn) { cat = cBtn.dataset.c; render(); }
+        const cpBtn = e.target.closest('[data-copy]');
+        if (cpBtn && cpBtn.dataset.copy) { navigator.clipboard?.writeText(cpBtn.dataset.copy); alert('쿠폰번호가 복사되었습니다.'); }
+      });
+      render();
+    })();
+  <\/script>
+</body>
+</html>`;
+
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'coupons-view.html';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast('완성본 HTML(coupons-view.html)이 다운로드되었습니다.');
+      }
+
+      const couponImageInput = document.getElementById('couponImage');
+      const couponImageScaleSelect = document.getElementById('couponImageScale');
+      const couponImagePreviewWrap = document.getElementById('couponImagePreviewWrap');
+      const couponImagePreview = document.getElementById('couponImagePreview');
+
+      function updateCouponImagePreview() {
+        const val = (couponImageInput.value || '').trim();
+        const { px, pad } = getScaleBoxStyle(couponImageScaleSelect.value);
+        const previewPx = Math.min(px, 210);
+        couponImagePreviewWrap.style.height = previewPx + 'px';
+        couponImagePreviewWrap.style.padding = pad + 'px';
+        if (!val) {
+          couponImagePreviewWrap.classList.add('hidden');
+          couponImagePreview.removeAttribute('src');
+          return;
+        }
+        const badge = document.getElementById('couponImagePreviewBadge');
+        if (badge) badge.textContent = '미리보기 (저장 버튼 고정)';
+        couponImagePreviewWrap.classList.remove('hidden');
+        couponImagePreview.src = val;
+      }
+
+      couponImageInput.addEventListener('input', updateCouponImagePreview);
+      couponImageScaleSelect.addEventListener('change', updateCouponImagePreview);
+      couponImagePreview.addEventListener('error', () => couponImagePreviewWrap.classList.add('hidden'));
+
+      document.getElementById('openCategoryBtn').addEventListener('click', () => {
+        document.getElementById('newCategoryInput').value = '';
+        renderCategoryManageList();
+        openModal('categoryModal');
+      });
+
+      document.getElementById('addCategoryForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newCategoryInput');
+        const nextName = input.value.trim();
+        if (!nextName) return toast('카테고리 이름을 입력하세요.');
+        if (nextName === '전체') return toast('"전체"는 기본 필터 이름이라 사용할 수 없습니다.');
+        if (state.categories.includes(nextName)) return toast('이미 존재하는 카테고리입니다.');
+
+        state.categories.push(nextName);
+        saveState();
+        input.value = '';
+        renderTabs();
+        syncCategorySelect();
+        renderCategoryManageList();
+        toast(`"${nextName}" 카테고리를 추가했습니다.`);
+      });
+
+      document.getElementById('openAddBtn').addEventListener('click', () => {
+        document.getElementById('couponModalTitle').textContent = '쿠폰 추가';
+        document.getElementById('couponId').value = '';
+        document.getElementById('couponName').value = '';
+        syncCategorySelect(state.categories[0]);
+        document.getElementById('couponDomain').value = '';
+        document.getElementById('couponBenefit').value = '';
+        document.getElementById('couponCode').value = '';
+        document.getElementById('couponImage').value = '';
+        document.getElementById('couponImageScale').value = String(DEFAULT_IMAGE_SCALE);
+        updateCouponImagePreview();
+        document.getElementById('couponUrl').value = '';
+        openModal('couponModal');
+      });
+
+      document.getElementById('couponForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const id = document.getElementById('couponId').value;
+        const category = document.getElementById('couponCategory').value || state.categories[0] || '기타';
+        if (!state.categories.includes(category)) state.categories.push(category);
+
+        const item = {
+          id: id || 'c_' + Date.now(),
+          name: document.getElementById('couponName').value.trim(),
+          category,
+          domain: document.getElementById('couponDomain').value.trim(),
+          benefit: document.getElementById('couponBenefit').value.trim(),
+          code: document.getElementById('couponCode').value.trim(),
+          image: document.getElementById('couponImage').value.trim(),
+          imageScale: Math.min(5, Math.max(1, Number(document.getElementById('couponImageScale').value) || DEFAULT_IMAGE_SCALE)),
+          url: document.getElementById('couponUrl').value.trim()
+        };
+        if (id) {
+          const idx = state.coupons.findIndex((c) => c.id === id);
+          if (idx > -1) state.coupons[idx] = item;
+        } else {
+          state.coupons.unshift(item);
+        }
+        saveState();
+        closeModal('couponModal');
+        renderTabs();
+        renderCoupons();
+        toast('저장되었습니다.');
+      });
+
+      document.getElementById('openBannerBtn').addEventListener('click', () => {
+        document.getElementById('metaTitleInput').value = state.meta.title || '';
+        document.getElementById('metaDescInput').value = state.meta.description || '';
+        document.getElementById('topBannerInput').value = state.banners.topHtml || '';
+        document.getElementById('bottomBannerInput').value = state.banners.bottomHtml || '';
+        openModal('bannerModal');
+      });
+
+      document.getElementById('bannerForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.meta.title = document.getElementById('metaTitleInput').value.trim() || '웹하드 무료 쿠폰 모음집';
+        state.meta.description = document.getElementById('metaDescInput').value.trim();
+        state.banners.topHtml = document.getElementById('topBannerInput').value;
+        state.banners.bottomHtml = document.getElementById('bottomBannerInput').value;
+        saveState();
+        closeModal('bannerModal');
+        renderBanners();
+        toast('배너와 정보가 반영되었습니다.');
+      });
+
+      document.getElementById('exportViewBtn').addEventListener('click', exportCleanHtml);
+      document.getElementById('searchInput').addEventListener('input', (e) => { searchText = e.target.value; renderCoupons(); });
+
+      document.getElementById('backupJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'coupons-backup.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+
+      document.getElementById('restoreJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            state = normalizeState(JSON.parse(reader.result));
+            saveState();
+            renderBanners();
+            renderTabs();
+            syncCategorySelect();
+            renderCoupons();
+            toast('JSON 백업을 복원했습니다.');
+          } catch {
+            toast('올바른 JSON 파일이 아닙니다.');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('resetDefaultBtn').addEventListener('click', () => {
+        state = normalizeState(DEFAULT_DATA);
+        currentCat = '전체';
+        saveState();
+        renderBanners();
+        renderTabs();
+        syncCategorySelect();
+        renderCoupons();
+        toast('초기 목록으로 되돌렸습니다.');
+      });
+
+      document.addEventListener('click', (e) => {
+        const closeBtn = e.target.closest('[data-close]');
+        if (closeBtn) closeModal(closeBtn.dataset.close);
+
+        const catSaveBtn = e.target.closest('[data-cat-save]');
+        if (catSaveBtn) {
+          const oldName = catSaveBtn.dataset.catSave;
+          const row = catSaveBtn.closest('div.flex.items-center.justify-between');
+          const input = row && row.querySelector('[data-cat-rename-input]');
+          const newName = (input && input.value || '').trim();
+          if (!newName) return toast('카테고리 이름을 입력하세요.');
+          if (newName === '전체') return toast('"전체"는 사용할 수 없습니다.');
+          if (newName === oldName) return toast('변경된 내용이 없습니다.');
+          if (state.categories.includes(newName)) return toast('이미 존재하는 카테고리입니다.');
+
+          state.categories = state.categories.map((c) => (c === oldName ? newName : c));
+          state.coupons = state.coupons.map((c) => (c.category === oldName ? Object.assign({}, c, { category: newName }) : c));
+          if (currentCat === oldName) currentCat = newName;
+          saveState();
+          renderTabs();
+          syncCategorySelect();
+          renderCoupons();
+          renderCategoryManageList();
+          toast(`"${oldName}" → "${newName}"으로 수정했습니다.`);
+          return;
+        }
+
+        const catDelBtn = e.target.closest('[data-cat-delete]');
+        if (catDelBtn && !catDelBtn.disabled) {
+          const targetCat = catDelBtn.dataset.catDelete;
+          if (state.categories.length <= 1) return toast('최소 1개 이상의 카테고리가 필요합니다.');
+          const remaining = state.categories.filter((c) => c !== targetCat);
+          const fallbackCat = remaining.includes('기타') ? '기타' : remaining[0];
+          const affectedCount = state.coupons.filter((c) => c.category === targetCat).length;
+
+          if (affectedCount > 0 && !confirm(`"${targetCat}" 카테고리에 속한 쿠폰 ${affectedCount}개가 "${fallbackCat}"(으)로 이동합니다. 삭제하시겠습니까?`)) {
+            return;
+          }
+
+          state.categories = remaining;
+          state.coupons = state.coupons.map((c) => (c.category === targetCat ? Object.assign({}, c, { category: fallbackCat }) : c));
+          if (currentCat === targetCat) currentCat = '전체';
+          saveState();
+          renderTabs();
+          syncCategorySelect();
+          renderCoupons();
+          renderCategoryManageList();
+          toast(`"${targetCat}" 카테고리를 삭제했습니다.`);
+          return;
+        }
+
+        const catBtn = e.target.closest('[data-cat]');
+        if (catBtn) { currentCat = catBtn.dataset.cat; renderTabs(); renderCoupons(); }
+
+        const editBtn = e.target.closest('[data-edit]');
+        if (editBtn) {
+          const item = state.coupons.find((c) => c.id === editBtn.dataset.edit);
+          if (!item) return;
+          document.getElementById('couponModalTitle').textContent = '쿠폰 수정';
+          document.getElementById('couponId').value = item.id;
+          document.getElementById('couponName').value = item.name;
+          syncCategorySelect(item.category);
+          document.getElementById('couponDomain').value = item.domain || '';
+          document.getElementById('couponBenefit').value = item.benefit || '';
+          document.getElementById('couponCode').value = item.code || '';
+          document.getElementById('couponImage').value = item.image || '';
+          document.getElementById('couponImageScale').value = String(item.imageScale || DEFAULT_IMAGE_SCALE);
+          updateCouponImagePreview();
+          document.getElementById('couponUrl').value = item.url || '';
+          openModal('couponModal');
+        }
+
+        const delBtn = e.target.closest('[data-del]');
+        if (delBtn) {
+          state.coupons = state.coupons.filter((c) => c.id !== delBtn.dataset.del);
+          saveState();
+          renderCoupons();
+          toast('삭제되었습니다.');
+        }
+
+        const cpBtn = e.target.closest('[data-copy]');
+        if (cpBtn) {
+          const code = cpBtn.dataset.copy;
+          if (!code) return toast('복사할 쿠폰번호가 없습니다.');
+          navigator.clipboard?.writeText(code);
+          toast('쿠폰번호를 복사했습니다.');
+        }
+      });
+
+      renderBanners();
+      renderTabs();
+      syncCategorySelect();
+      renderCoupons();
+    })();
+  </script>
+</body>
+</html>
